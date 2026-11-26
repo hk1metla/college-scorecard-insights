@@ -1,8 +1,10 @@
+![College Scorecard Insights](assets/banner.svg)
+
 # College Scorecard Insights
 
-A SQL and Node.js coursework application for exploring U.S. institution and programme outcomes. It combines a normalized relational schema, explicit missing-data statuses, parameterized queries and an EJS dashboard.
+A SQL and Node.js application for exploring U.S. institution and programme outcomes. It combines a normalized relational schema, explicit missing-data statuses, parameterized queries and an EJS dashboard.
 
-Originally developed for **CM3010 Databases and Advanced Data Techniques, University of London**. This maintained portfolio release restores recovered coursework and improves setup. See [PROVENANCE.md](PROVENANCE.md).
+This maintained portfolio release brings together the application, data model, analytics and reproducible setup. See [PROVENANCE.md](PROVENANCE.md).
 
 ## Features
 
