@@ -1,5 +1,5 @@
 // Three.js Background Animation
-// [EXTERNAL LIBRARY] Uses Three.js (Apache 2.0 License)
+// [EXTERNAL LIBRARY] Uses Three.js (MIT License)
 // Loop and Scene logic adapted from Three.js examples
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
