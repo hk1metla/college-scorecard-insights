@@ -1,10 +1,8 @@
-![College Scorecard Insights](assets/banner.svg)
-
 # College Scorecard Insights
 
 A SQL and Node.js application for exploring U.S. institution and programme outcomes. It combines a normalized relational schema, explicit missing-data statuses, parameterized queries and an EJS dashboard.
 
-This maintained portfolio release brings together the application, data model, analytics and reproducible setup. See [PROVENANCE.md](PROVENANCE.md).
+A [design note](docs/design.md) explains how the two data grains, missing-value statuses and import transaction fit together. See the [source history](PROVENANCE.md).
 
 ## Features
 
@@ -54,10 +52,10 @@ Across the two files the importer expects `UNITID`, `INSTNM`, `CITY`, `STABBR`, 
 
 ## Verification and limitations
 
-**37 of 37 preparation checks passed** against a real MariaDB 11.4.5 process with synthetic fixtures. See [VERIFICATION.md](VERIFICATION.md). Full-data outcomes were not reproduced.
+**38 of 38 preparation checks passed** against a real MariaDB 11.4.5 process with synthetic fixtures. See [VERIFICATION.md](VERIFICATION.md). Full-data outcomes were not reproduced.
 
 With the app running on the demo data, run `npm test` in another terminal.
 
-Rankings and earnings/debt ratios are descriptive coursework measures with chosen weights, not causal estimates of educational quality or complete financial returns. Missing/suppressed values must not be treated as zero. This local application has no production authentication design.
+Rankings and earnings/debt ratios are descriptive measures with chosen weights. They cannot establish educational quality or financial returns. Missing/suppressed values must not be treated as zero. This local application has no production authentication design.
 
 Libraries and referenced designs are acknowledged in [ATTRIBUTION.md](ATTRIBUTION.md).

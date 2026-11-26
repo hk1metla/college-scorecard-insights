@@ -2,7 +2,7 @@
 
 26 November 2026. Node.js 24.22.3; MariaDB 11.4.5.
 
-**37/37 checks passed**, using a real isolated database and the committed synthetic fixtures, without a database mock.
+**38/38 checks passed**, using a real isolated database and the committed synthetic fixtures, without a database mock.
 
 | Area | Verified |
 | --- | --- |
@@ -16,3 +16,5 @@
 Strict rankings excluded the fixture with suppressed completion; lenient rankings included it. The homepage identified synthetic data.
 
 Full College Scorecard ingestion, production deployment, cross-device browser rendering and MySQL-specific compatibility differences were not exhaustively verified.
+
+The rollback integration check tries an unrecognized header, a header-only file and a malformed row after a valid programme. The importer exits with an error and all seven tables retain their original rows and metric IDs. To repeat after loading the bundled fixture, run `node tests/import-rollback.js`.

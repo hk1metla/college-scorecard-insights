@@ -1,236 +1,129 @@
-const fs = require('fs');
+const fs = require('node:fs');
+const { pipeline } = require('node:stream');
 const mysql = require('mysql2/promise');
 const csv = require('csv-parser');
-
 const config = require('../config');
 
-async function run() {
-  for (const [name, file] of Object.entries(config.csv)) {
-    if (!fs.existsSync(file)) throw new Error(`${name} CSV not found: ${file}`);
+const institutionMetrics = ['C150_4', 'MD_EARN_WNE_P10'];
+const programMetrics = ['EARN_MDN_HI_1YR', 'DEBT_ALL_STGP_ANY_MDN'];
+const institutionColumns = ['UNITID', 'INSTNM', 'CITY', 'STABBR', 'CONTROL', ...institutionMetrics];
+const programColumns = ['UNITID', 'CIPCODE', 'CIPDESC', 'CREDLEV', 'CREDDESC', ...programMetrics];
+const tables = ['program_metric_fact', 'institution_metric_fact', 'degree_programs', 'cred_levels',
+  'cip_codes', 'institutions', 'metrics'];
+
+async function* readRows(file, required) {
+  const parser = csv({ strict: true, mapHeaders: ({ header }) => header.replace(/^\uFEFF/, '').trim() });
+  let sawHeader = false;
+  parser.once('headers', headers => {
+    sawHeader = true;
+    const missing = required.filter(column => !headers.includes(column));
+    if (missing.length || new Set(headers).size !== headers.length) {
+      parser.destroy(new Error(file + ': invalid CSV header. Missing or repeated columns: ' + missing.join(', ')));
+    }
+  });
+  pipeline(fs.createReadStream(file), parser, () => {});
+  for await (const row of parser) yield row;
+  if (!sawHeader) throw new Error(file + ': empty CSV');
+}
+
+function key(raw) {
+  const text = String(raw ?? '').trim();
+  const number = Number(text);
+  return /^\d+$/.test(text) && number > 0 && number <= 2147483647 ? number : null;
+}
+
+function metric(raw) {
+  const text = String(raw ?? '').trim();
+  if (['', 'NULL', 'NA'].includes(text)) return [null, 'NA'];
+  if (['PrivacySuppressed', 'Privacy Suppressed', 'PS'].includes(text)) return [null, 'PS'];
+  const value = Number(text);
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) && Number.isFinite(value)
+    ? [value, 'VALID'] : [null, 'INVALID'];
+}
+
+async function replaceData(db) {
+  const [engines] = await db.query(
+    'SELECT TABLE_NAME, ENGINE FROM information_schema.tables WHERE table_schema=DATABASE() AND TABLE_NAME IN (?)',
+    [tables]
+  );
+  if (engines.length !== tables.length || engines.some(row => row.ENGINE !== 'InnoDB')) {
+    throw new Error('All seven Scorecard tables must exist and use InnoDB for a transactional import.');
   }
-  if (!process.argv.includes('--reset')) {
-    throw new Error('Ingestion replaces existing data. Run npm run ingest -- --reset against a disposable college_scorecard database.');
-  }
-  let connection;
-  
+  const [[lock]] = await db.query("SELECT GET_LOCK('college_scorecard_import', 10) AS acquired");
+  if (Number(lock.acquired) !== 1) throw new Error('Another Scorecard import is running.');
+
+  await db.beginTransaction();
   try {
-    // Connect to database
-    connection = await mysql.createConnection(config.db);
-    console.log('Connected to MySQL.');
-
-    // Step 1: Deterministic reset
-    console.log('\nResetting database (Truncating tables)...');
-    await connection.execute('SET FOREIGN_KEY_CHECKS = 0');
-    await connection.execute('TRUNCATE TABLE program_metric_fact');
-    await connection.execute('TRUNCATE TABLE institution_metric_fact');
-    await connection.execute('TRUNCATE TABLE degree_programs');
-    await connection.execute('TRUNCATE TABLE cred_levels');
-    await connection.execute('TRUNCATE TABLE cip_codes');
-    await connection.execute('TRUNCATE TABLE institutions');
-    await connection.execute('TRUNCATE TABLE metrics');
-    await connection.execute('SET FOREIGN_KEY_CHECKS = 1');
-    console.log('Database reset complete.');
-
-    // Step 2: Metric Map Initialization
-    console.log('\nInitializing metrics...');
-    const metricDefinitions = [
-      { code: 'C150_4', grain: 'institution' },
-      { code: 'MD_EARN_WNE_P10', grain: 'institution' },
-      { code: 'EARN_MDN_HI_1YR', grain: 'program' },
-      { code: 'DEBT_ALL_STGP_ANY_MDN', grain: 'program' }
-    ];
-
-    for (const m of metricDefinitions) {
-      await connection.execute(
-        'INSERT INTO metrics (metric_code, grain) VALUES (?, ?)',
-        [m.code, m.grain]
-      );
-    }
-
-    const [metricRows] = await connection.execute('SELECT metric_id, metric_code FROM metrics');
-    const metricMap = metricRows.reduce((acc, row) => ({ ...acc, [row.metric_code]: row.metric_id }), {});
-    console.log('Metrics initialized:', Object.keys(metricMap).join(', '));
-
-    // Helper function for NA/PS/PrivacySuppressed handling
-    const processValue = (rawValue) => {
-      let status = 'VALID';
-      let value = null;
-
-      if (!rawValue || rawValue === '' || rawValue === 'NULL' || rawValue === 'NA') {
-        status = 'NA';
-      } else if (rawValue === 'PrivacySuppressed' || rawValue === 'PS' || rawValue === 'Privacy Suppressed') {
-        status = 'PS';
-      } else {
-        value = parseFloat(rawValue);
-        if (isNaN(value)) {
-          status = 'INVALID';
-          value = null;
-        }
-      }
-      return { value, status };
-    };
-
-    // Step 3: Process Institutions
-    const instPath = config.csv.institution;
-    
-    if (!fs.existsSync(instPath)) {
-      throw new Error(`Institution CSV not found at: ${instPath}`);
-    }
-
-    console.log(`\nProcessing Institutions CSV from ${instPath}...`);
-    const instStream = fs.createReadStream(instPath).pipe(csv());
-
-    let instCount = 0;
-    let instMetricCount = 0;
-
-    for await (const row of instStream) {
-      const unitid = parseInt(row['UNITID']);
-      if (isNaN(unitid)) continue;
-
-      // Insert institution
-      await connection.execute(
-        `INSERT IGNORE INTO institutions (unitid, name, city, state, control)
-         VALUES (?, ?, ?, ?, ?)`,
-        [
-          unitid,
-          row['INSTNM'] || 'Unknown',
-          row['CITY'] || null,
-          row['STABBR'] || null,
-          parseInt(row['CONTROL']) || null
-        ]
-      );
-
-      // Insert institutional metrics
-      for (const mCode of ['C150_4', 'MD_EARN_WNE_P10']) {
-        const { value, status } = processValue(row[mCode]);
-        await connection.execute(
-          `INSERT INTO institution_metric_fact (unitid, metric_id, value, status)
-           VALUES (?, ?, ?, ?) 
-           ON DUPLICATE KEY UPDATE value = VALUES(value), status = VALUES(status)`,
-          [unitid, metricMap[mCode], value, status]
-        );
-        instMetricCount++;
-      }
-
-      instCount++;
-      if (instCount % 1000 === 0) {
-        console.log(`   Processed ${instCount} institutions...`);
+    for (const table of tables) await db.query('DELETE FROM ' + table);
+    const ids = new Map();
+    for (const [grain, codes] of [['institution', institutionMetrics], ['program', programMetrics]]) {
+      for (const code of codes) {
+        const [row] = await db.execute('INSERT INTO metrics (metric_code, grain) VALUES (?, ?)', [code, grain]);
+        ids.set(code, row.insertId);
       }
     }
 
-    console.log(`Loaded ${instCount} institutions with ${instMetricCount} metrics`);
-
-    // Step 4: Process Field of Study
-    const fosPath = config.csv.fieldOfStudy;
-    
-    if (!fs.existsSync(fosPath)) {
-      console.warn(`Field of Study CSV not found at: ${fosPath}`);
-      console.log('   Skipping program data ingestion.');
-    } else {
-      console.log(`\nProcessing Field of Study CSV from ${fosPath}...`);
-      const fosStream = fs.createReadStream(fosPath).pipe(csv());
-      
-      let fosCount = 0;
-      let cipCount = 0;
-      let credCount = 0;
-      let progMetricCount = 0;
-      const cipSet = new Set();
-      const credSet = new Set();
-
-      for await (const row of fosStream) {
-        const unitid = parseInt(row['UNITID']);
-        const cipcode = parseInt(row['CIPCODE']);
-        const credlev = parseInt(row['CREDLEV']);
-
-        if (isNaN(unitid) || isNaN(cipcode) || isNaN(credlev)) continue;
-
-        // Insert CIP code (dimension)
-        if (!cipSet.has(cipcode)) {
-          await connection.execute(
-            'INSERT IGNORE INTO cip_codes (cipcode, cipdesc) VALUES (?, ?)',
-            [cipcode, row['CIPDESC'] || 'Unknown Program']
-          );
-          cipSet.add(cipcode);
-          cipCount++;
-        }
-
-        // Insert credential level (dimension)
-        if (!credSet.has(credlev)) {
-          await connection.execute(
-            'INSERT IGNORE INTO cred_levels (credlev, creddesc) VALUES (?, ?)',
-            [credlev, row['CREDDESC'] || `Credential Level ${credlev}`]
-          );
-          credSet.add(credlev);
-          credCount++;
-        }
-
-        // Insert degree program
-        try {
-          await connection.execute(
-            `INSERT IGNORE INTO degree_programs (unitid, cipcode, credlev)
-             VALUES (?, ?, ?)`,
-            [unitid, cipcode, credlev]
-          );
-
-          // Insert program metrics
-          for (const mCode of ['EARN_MDN_HI_1YR', 'DEBT_ALL_STGP_ANY_MDN']) {
-            const { value, status } = processValue(row[mCode]);
-            await connection.execute(
-              `INSERT INTO program_metric_fact (unitid, cipcode, credlev, metric_id, value, status)
-               VALUES (?, ?, ?, ?, ?, ?) 
-               ON DUPLICATE KEY UPDATE value = VALUES(value), status = VALUES(status)`,
-              [unitid, cipcode, credlev, metricMap[mCode], value, status]
-            );
-            progMetricCount++;
-          }
-
-          fosCount++;
-          if (fosCount % 5000 === 0) {
-            console.log(`   Processed ${fosCount} field of study records...`);
-          }
-        } catch (err) {
-          // If institution doesn't exist, skip this program
-          if (err.code !== 'ER_NO_REFERENCED_ROW_2') {
-            console.error(`   Error processing program (unitid: ${unitid}, cip: ${cipcode}, cred: ${credlev}):`, err.message);
-          }
-        }
+    const institutions = new Set();
+    let skippedInstitutionKeys = 0;
+    for await (const row of readRows(config.csv.institution, institutionColumns)) {
+      const unit = key(row.UNITID);
+      if (unit === null) { skippedInstitutionKeys++; continue; }
+      if (!institutions.has(unit)) {
+        await db.execute('INSERT INTO institutions (unitid, name, city, state, control) VALUES (?, ?, ?, ?, ?)',
+          [unit, row.INSTNM || 'Unknown', row.CITY || null, row.STABBR || null, key(row.CONTROL)]);
+        institutions.add(unit);
       }
-
-      console.log(`Loaded ${cipCount} CIP codes`);
-      console.log(`Loaded ${credCount} credential levels`);
-      console.log(`Loaded ${fosCount} degree programs with ${progMetricCount} metrics`);
+      for (const code of institutionMetrics) {
+        await db.execute('INSERT INTO institution_metric_fact (unitid,metric_id,value,status) VALUES (?,?,?,?) ' +
+          'ON DUPLICATE KEY UPDATE value=VALUES(value),status=VALUES(status)', [unit, ids.get(code), ...metric(row[code])]);
+      }
     }
+    if (!institutions.size) throw new Error('Institution file contains no usable institution keys.');
 
-    // Step 5: Display final summary
-    console.log('\nFINAL DATABASE SUMMARY:');
-    
-    const [[{ total_inst }]] = await connection.execute('SELECT COUNT(*) as total_inst FROM institutions');
-    const [[{ total_cip }]] = await connection.execute('SELECT COUNT(*) as total_cip FROM cip_codes');
-    const [[{ total_cred }]] = await connection.execute('SELECT COUNT(*) as total_cred FROM cred_levels');
-    const [[{ total_prog }]] = await connection.execute('SELECT COUNT(*) as total_prog FROM degree_programs');
-    const [[{ total_inst_metrics }]] = await connection.execute('SELECT COUNT(*) as total_inst_metrics FROM institution_metric_fact');
-    const [[{ valid_inst_metrics }]] = await connection.execute('SELECT COUNT(*) as valid_inst_metrics FROM institution_metric_fact WHERE status = "VALID"');
-    const [[{ total_prog_metrics }]] = await connection.execute('SELECT COUNT(*) as total_prog_metrics FROM program_metric_fact');
-    const [[{ valid_prog_metrics }]] = await connection.execute('SELECT COUNT(*) as valid_prog_metrics FROM program_metric_fact WHERE status = "VALID"');
-
-    console.log(`   Institutions: ${total_inst}`);
-    console.log(`   CIP Codes: ${total_cip}`);
-    console.log(`   Credential Levels: ${total_cred}`);
-    console.log(`   Degree Programs: ${total_prog}`);
-    console.log(`   Institution Metrics: ${total_inst_metrics} (${valid_inst_metrics} valid)`);
-    console.log(`   Program Metrics: ${total_prog_metrics} (${valid_prog_metrics} valid)`);
-    
-    console.log('\nIngestion complete!\n');
-
+    const cips = new Set();
+    const levels = new Set();
+    let programs = 0;
+    let unmatched = 0;
+    let invalid = 0;
+    for await (const row of readRows(config.csv.fieldOfStudy, programColumns)) {
+      const unit = key(row.UNITID), cip = key(row.CIPCODE), level = key(row.CREDLEV);
+      if ([unit, cip, level].includes(null)) { invalid++; continue; }
+      if (!institutions.has(unit)) { unmatched++; continue; }
+      if (!cips.has(cip)) {
+        await db.execute('INSERT INTO cip_codes (cipcode,cipdesc) VALUES (?,?)', [cip, row.CIPDESC || 'Unknown Program']);
+        cips.add(cip);
+      }
+      if (!levels.has(level)) {
+        await db.execute('INSERT INTO cred_levels (credlev,creddesc) VALUES (?,?)', [level, row.CREDDESC || String(level)]);
+        levels.add(level);
+      }
+      await db.execute('INSERT INTO degree_programs (unitid,cipcode,credlev) VALUES (?,?,?) ' +
+        'ON DUPLICATE KEY UPDATE unitid=VALUES(unitid)', [unit, cip, level]);
+      for (const code of programMetrics) {
+        await db.execute('INSERT INTO program_metric_fact (unitid,cipcode,credlev,metric_id,value,status) VALUES (?,?,?,?,?,?) ' +
+          'ON DUPLICATE KEY UPDATE value=VALUES(value),status=VALUES(status)', [unit, cip, level, ids.get(code), ...metric(row[code])]);
+      }
+      programs++;
+    }
+    if (!programs) throw new Error('Field-of-study file contains no programmes matching a loaded institution.');
+    await db.commit();
+    console.log('Import committed.', { institutions: institutions.size, programRows: programs,
+      skippedInstitutionKeys, invalidProgramKeys: invalid, unmatchedPrograms: unmatched });
   } catch (error) {
-    console.error('\nError during ingestion:', error.message);
-    console.error(error);
-    process.exit(1);
+    await db.rollback();
+    throw error;
+  }
+}
+
+async function run() {
+  if (!process.argv.includes('--reset')) throw new Error('Use --reset to replace the current dataset.');
+  for (const file of Object.values(config.csv)) await fs.promises.access(file, fs.constants.R_OK);
+  const { waitForConnections, connectionLimit, queueLimit, ...options } = config.db;
+  const db = await mysql.createConnection(options);
+  try {
+    await replaceData(db);
   } finally {
-    if (connection) {
-      await connection.end();
-      console.log('Database connection closed.');
-    }
+    await db.end(); // Closing the connection also releases the import lock.
   }
 }
 
