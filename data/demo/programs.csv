@@ -1,0 +1,9 @@
+UNITID,CIPCODE,CIPDESC,CREDLEV,CREDDESC,EARN_MDN_HI_1YR,DEBT_ALL_STGP_ANY_MDN
+900001,1101,Computer Science,3,Bachelor's degree,70000,20000
+900002,1101,Computer Science,3,Bachelor's degree,76000,25000
+900003,1101,Computer Science,3,Bachelor's degree,45000,18000
+900004,1101,Computer Science,3,Bachelor's degree,NA,22000
+900005,1101,Computer Science,3,Bachelor's degree,72000,PS
+900001,5201,Business,3,Bachelor's degree,55000,23000
+900002,5201,Business,3,Bachelor's degree,62000,0
+900006,1101,Computer Science,3,Bachelor's degree,PrivacySuppressed,NA

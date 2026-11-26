@@ -1,0 +1,84 @@
+<%- include('partials/header') %>
+
+<div class="header-section">
+    <h1>RQ1: State Level Institution Ranking</h1>
+    <p class="subtitle">Combining completion rates (C150_4) and median earnings (MD_EARN_WNE_P10).</p>
+</div>
+
+<div class="filters-card">
+    <form action="<%= basePath || '' %>/rq1" method="GET" class="filter-form">
+        <label for="state">State:</label>
+        <input type="text" name="state" id="state" placeholder="e.g., CA" value="<%= filters.state %>" maxlength="2">
+
+        <label for="mode">Scoring Mode:</label>
+        <select name="mode" id="mode">
+            <option value="strict" <%= filters.mode === 'strict' ? 'selected' : '' %>>Strict (Require both metrics)</option>
+            <option value="lenient" <%= filters.mode === 'lenient' ? 'selected' : '' %>>Lenient (Allow missing metrics)</option>
+        </select>
+
+        <button type="submit" class="btn-primary">Filter & Rank</button>
+    </form>
+    <% if (data.length > 0) { %>
+        <a href="<%= basePath || '' %>/download-csv?type=rq1&state=<%= filters.state %>&mode=<%= filters.mode %>" class="btn-primary" style="display: inline-block; margin-left: 1rem; text-decoration: none;">Download CSV</a>
+    <% } %>
+</div>
+
+<div class="ranking-summary">
+    <p>
+        Included: <strong><%= cohortSummary.included %></strong> | 
+        Excluded (missing metrics in <%= filters.mode %> mode): <strong><%= cohortSummary.excluded %></strong>
+    </p>
+</div>
+
+<div class="info-section">
+    <h3>What This Means</h3>
+    <p><strong>Ranking Formula:</strong> Institutions are scored using a weighted combination of completion rate (50%) and median earnings (50%). Values are scaled to prevent outliers from dominating the score.</p>
+    <p><strong>Strict Mode:</strong> Only includes institutions with both valid completion and earnings data.</p>
+    <p><strong>Lenient Mode:</strong> Includes institutions with at least one valid metric, scoring proportionally based on available data.</p>
+    <p><strong>Data Completeness:</strong> Shows what percentage of required metrics are available for each institution (100% = both metrics, 50% = one metric).</p>
+</div>
+
+<div class="table-container">
+    <table id="dataTable">
+        <caption>State Rankings by Completion and Earnings</caption>
+        <thead>
+            <tr>
+                <th scope="col" class="sortable" data-column="inst">Institution</th>
+                <th scope="col" class="sortable" data-column="loc">City, State</th>
+                <th scope="col" class="sortable" data-column="comp">Completion Rate</th>
+                <th scope="col" class="sortable" data-column="earn">Median Earnings</th>
+                <th scope="col" class="sortable" data-column="score">Relative Score</th>
+                <th scope="col" class="sortable" data-column="data">Data Completeness</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% data.forEach(item => { %>
+                <tr>
+                    <td><strong><%= item.name %></strong> <small>(<%= item.unitid %>)</small></td>
+                    <td><%= item.city %>, <%= item.state %></td>
+                    <td class="<%= item.completion_status === 'VALID' ? 'val-good' : 'val-missing' %>">
+                        <%= item.completion_status === 'VALID' ? (item.completion * 100).toFixed(1) + '%' : item.completion_status %>
+                    </td>
+                    <td class="<%= item.earnings_status === 'VALID' ? 'val-good' : 'val-missing' %>">
+                        <%= item.earnings_status === 'VALID' ? '$' + item.earnings.toLocaleString() : item.earnings_status %>
+                    </td>
+                    <td class="score-cell"><%= item.score.toFixed(4) %></td>
+                    <td>
+                        <div class="completeness-bar">
+                            <div class="bar-fill" style="width: <%= item.data_completeness %>%"></div>
+                            <span><%= item.data_completeness %>%</span>
+                        </div>
+                    </td>
+                </tr>
+            <% }) %>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        initializeTable('dataTable');
+    });
+</script>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,7 @@
+UNITID,INSTNM,CITY,STABBR,CONTROL,C150_4,MD_EARN_WNE_P10
+900001,Example Public University,Demo City,CA,1,0.75,65000
+900002,Example Nonprofit College,Demo City,CA,2,0.85,72000
+900003,Example Career College,Demo Town,CA,3,PS,42000
+900004,Example State University,Sample City,NY,1,0.68,NA
+900005,Example Technical College,Sample City,NY,2,0.81,68000
+900006,Example Missing Data College,Sample Town,TX,1,NA,PS

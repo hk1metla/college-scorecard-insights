@@ -1,0 +1,90 @@
+<%- include('partials/header') %>
+
+    <div class="header-section">
+        <h1>RQ2: Program Value Ranking</h1>
+        <p class="subtitle">Comparing earnings vs debt for a specific program and credential level.</p>
+    </div>
+
+    <div class="filters-card">
+        <form action="<%= basePath || '' %>/rq2" method="GET" class="filter-form">
+            <label for="cip">CIP Code:</label>
+            <input type="text" name="cip" id="cip" placeholder="e.g., 1107" value="<%= filters.cip %>" required>
+
+            <label for="cred">Credential Level:</label>
+            <select name="cred" id="cred">
+                <option value="3" <%=filters.cred=='3' ? 'selected' : '' %>>Bachelor's Degree (3)</option>
+                <option value="2" <%=filters.cred=='2' ? 'selected' : '' %>>Associate Degree (2)</option>
+                <option value="5" <%=filters.cred=='5' ? 'selected' : '' %>>Master's Degree (5)</option>
+                <option value="1" <%=filters.cred=='1' ? 'selected' : '' %>>Certificate (1)</option>
+            </select>
+
+            <button type="submit" class="btn-primary">Search Programs</button>
+        </form>
+        <% if (data.length> 0) { %>
+            <a href="<%= basePath || '' %>/download-csv?type=rq2&cip=<%= filters.cip %>&cred=<%= filters.cred %>"
+                class="btn-primary" style="margin-left: 1rem;">Download CSV</a>
+            <% } %>
+    </div>
+
+    <% if (data.length> 0) { %>
+        <div class="info-section">
+            <h3>What This Means</h3>
+            <p><strong>Value Ratio:</strong> Calculated as Median Earnings divided by Median Debt. Higher ratios
+                indicate better return on investment.</p>
+            <p><strong>Interpretation:</strong> A ratio above 1.0 means graduates earn more annually than their total
+                debt. Ratios above 2.0 are considered strong value.</p>
+            <p><strong>Data Quality:</strong> Only programs with valid earnings and non-zero debt are included to ensure
+                meaningful comparisons.</p>
+        </div>
+
+        <div class="table-container">
+            <table id="dataTable">
+                <caption>Program Value Rankings by Earnings-to-Debt Ratio</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="sortable" data-column="inst">Institution</th>
+                        <th scope="col" class="sortable" data-column="prog">Program Descriptor</th>
+                        <th scope="col" class="sortable" data-column="cred">Credential</th>
+                        <th scope="col" class="sortable" data-column="earn">Median Earnings</th>
+                        <th scope="col" class="sortable" data-column="debt">Median Debt</th>
+                        <th scope="col" class="sortable" data-column="ratio">Value Ratio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% data.forEach(item=> { %>
+                        <tr>
+                            <td><strong>
+                                    <%= item.institution %>
+                                </strong></td>
+                            <td>
+                                <%= item.program %>
+                            </td>
+                            <td>
+                                <%= item.credential %>
+                            </td>
+                            <td>$<%= item.median_earnings.toLocaleString() %>
+                            </td>
+                            <td>$<%= item.median_debt.toLocaleString() %>
+                            </td>
+                            <td class="score-cell">
+                                <span class="badge <%= item.ratio > 1 ? 'badge-good' : 'badge-bad' %>">
+                                    <%= item.ratio.toFixed(2) %>
+                                </span>
+                            </td>
+                        </tr>
+                        <% }) %>
+                </tbody>
+            </table>
+            <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    initializeTable('dataTable');
+                });
+            </script>
+        </div>
+        <% } else if (filters.cip) { const paddedCip=filters.cip.toString().padStart(4, '0' ); %>
+            <div class="no-results shadow-sm">
+                <p>No valid program facts found for CIP <%= paddedCip %> at Credential Level <%= filters.cred %>.</p>
+            </div>
+            <% } %>
+
+                <%- include('partials/footer') %>

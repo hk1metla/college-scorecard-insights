@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="College Scorecard Insights - Stage 1 Aligned Analytical Dashboard">
+    <title>
+        <%= title %> | College Scorecard Insights
+    </title>
+    <link rel="stylesheet" href="<%= basePath || '' %>/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="<%= title === 'Dashboard' ? 'hero-page' : '' %>">
+    <nav class="navbar" role="navigation" aria-label="Main navigation">
+        <div class="container">
+            <a href="<%= basePath || '' %>/" class="logo" aria-label="Home">CSC Insights</a>
+            <ul class="nav-links">
+                <li><a href="<%= basePath || '' %>/" <%= title === 'Dashboard' ? 'class="active"' : '' %>>Dashboard</a></li>
+                <li><a href="<%= basePath || '' %>/rq1" <%= title === 'State Rankings' ? 'class="active"' : '' %>>
+                        <span class="tooltip">RQ1: Rankings
+                            <span class="tooltiptext">Completion (C150_4) + Earnings (P10)</span>
+                        </span>
+                    </a></li>
+                <li><a href="<%= basePath || '' %>/rq2" <%= title === 'Program Value' ? 'class="active"' : '' %>>
+                        <span class="tooltip">RQ2: Value
+                            <span class="tooltiptext">Earnings (1YR) vs Debt for chosen CIP</span>
+                        </span>
+                    </a></li>
+                <li><a href="<%= basePath || '' %>/rq3" <%= title === 'Outcomes by Control' ? 'class="active"' : '' %>>
+                        <span class="tooltip">RQ3: Control
+                            <span class="tooltiptext">Outcomes grouped by Public/Private ownership</span>
+                        </span>
+                    </a></li>
+                <li><a href="<%= basePath || '' %>/rq4" <%= title === 'Advising Lens' ? 'class="active"' : '' %>>
+                        <span class="tooltip">RQ4: Advising
+                            <span class="tooltiptext">Top combos by state and program</span>
+                        </span>
+                    </a></li>
+                <li><a href="<%= basePath || '' %>/queries" <%= title === 'Query Runner' ? 'class="active"' : '' %>>Queries</a></li>
+                <li><a href="<%= basePath || '' %>/audit" <%= title === 'Data Audit' ? 'class="active"' : '' %>>Audit</a></li>
+                <li><a href="<%= basePath || '' %>/visuals" <%= title === 'Data Insights & Visuals' ? 'class="active"' : '' %>>Visuals</a></li>
+            </ul>
+        </div>
+    </nav>
+    <main class="container fade-in">
+        <% if (demoData) { %><p class="demo-notice"><strong>Synthetic demo data.</strong> These example colleges and outcomes are for software demonstration.</p><% } %>

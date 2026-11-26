@@ -1,0 +1,83 @@
+<%- include('partials/header') %>
+
+    <div class="hero">
+        <h1>Welcome to College Scorecard Insights</h1>
+        <p>Analyze affordability, outcomes, and peer benchmarks for U.S. academic institutions using data-driven
+            research questions</p>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Total Institutions</h3>
+                <p class="stat-value">
+                    <%= institutionCount.toLocaleString() %>
+                </p>
+            </div>
+            <div class="stat-card">
+                <h3>Data Source</h3>
+                <p class="stat-value">U.S. Dept of Ed</p>
+            </div>
+            <div class="stat-card">
+                <h3>Year Range</h3>
+                <p class="stat-value">Most Recent</p>
+            </div>
+            <div class="stat-card">
+                <h3>Research Questions</h3>
+                <p class="stat-value">4 Active</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="info-section">
+        <h2>Research Focus Areas</h2>
+        <ul>
+            <li>
+                <strong>RQ1: State Level Institution Ranking</strong> - Institutions ranked using a weighted scoring
+                formula that combines Completion Rates (50%) and Median Earnings (50%).
+                Higher scores indicate better overall value for students.
+            </li>
+            <li>
+                <strong>RQ2: Program Value Ranking</strong> - Evaluation of academic programs by their
+                Earnings-to-Debt ratio (Median Earnings / Median Debt), identifying high-ROI educational paths.
+            </li>
+            <li>
+                <strong>RQ3: Peer Benchmarking</strong> - Institutional performance comparison across ownership
+                categories (Public, Private Nonprofit, Private For-Profit) within the same academic program and
+                credential level.
+            </li>
+            <li>
+                <strong>RQ4: Advising Lens</strong> - A targeted recommendation tool identifying top
+                institution-program combinations in specific states, balancing median earnings against graduate debt.
+            </li>
+        </ul>
+    </div>
+
+    <div class="info-section">
+        <h2>How to Use This Dashboard</h2>
+        <ul>
+            <li><strong>Navigate</strong> - Use the top menu to explore different research questions and data views</li>
+            <li><strong>Search & Filter</strong> - Each data table includes search boxes and filters to find specific
+                institutions or states</li>
+            <li><strong>Sort</strong> - Click on any column header to sort data in ascending or descending order</li>
+            <li><strong>Tooltips</strong> - Hover over underlined terms and column headers for detailed explanations
+            </li>
+            <li><strong>Pagination</strong> - Control how many results you see per page and navigate through large
+                datasets</li>
+        </ul>
+    </div>
+
+    <div class="info-section">
+        <h2>Data Transparency</h2>
+        <p>This dashboard is built on a normalized 3NF relational database that handles missing values transparently:
+        </p>
+        <ul>
+            <li><strong>PS (Privacy Suppressed)</strong> - Data suppressed by the U.S. Department of Education to
+                protect small cohorts</li>
+            <li><strong>NA (Not Available)</strong> - Metric does not apply to this particular institution or
+                program type</li>
+            <li><strong>Valid Data</strong> - All calculations exclude missing values to ensure accuracy</li>
+        </ul>
+        <p style="margin-top: 1rem;">Visit the <a href="<%= basePath || '' %>/audit"
+                style="color: var(--primary); font-weight: 600;">Data
+                Audit</a> page for detailed statistics on data quality and handling.</p>
+    </div>
+
+    <%- include('partials/footer') %>

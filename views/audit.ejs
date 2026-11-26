@@ -1,0 +1,91 @@
+<%- include('partials/header') %>
+
+    <div class="header-section">
+        <h1>Data Audit & Missingness</h1>
+        <p class="subtitle">Transparency report on data quality and handling of suppressed values (NA/PS).</p>
+    </div>
+
+    <div class="grid-container">
+        <!-- Institution Metrics Audit -->
+        <div class="card shadow-sm">
+            <h3>Institution Metrics</h3>
+            <p class="card-meta">Metric Codes: C150_4, MD_EARN_WNE_P10</p>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Status</th>
+                            <th>Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% stats.inst.forEach(row=> { %>
+                            <tr>
+                                <td>
+                                    <%= row.metric_code %>
+                                </td>
+                                <td>
+                                    <span
+                                        class="badge <%= row.status === 'VALID' ? 'badge-good' : (row.status === 'PS' ? 'badge-warning' : 'badge-bad') %>">
+                                        <%= row.status %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <%= row.count.toLocaleString() %>
+                                </td>
+                            </tr>
+                            <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Program Metrics Audit -->
+        <div class="card shadow-sm">
+            <h3>Program Metrics</h3>
+            <p class="card-meta">Metric Codes: EARN_MDN_HI_1YR, DEBT_ALL_STGP_ANY_MDN</p>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Status</th>
+                            <th>Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% stats.prog.forEach(row=> { %>
+                            <tr>
+                                <td>
+                                    <%= row.metric_code %>
+                                </td>
+                                <td>
+                                    <span
+                                        class="badge <%= row.status === 'VALID' ? 'badge-good' : (row.status === 'PS' ? 'badge-warning' : 'badge-bad') %>">
+                                        <%= row.status %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <%= row.count.toLocaleString() %>
+                                </td>
+                            </tr>
+                            <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="technical-docs shadow-sm mt-4">
+        <h2>Missingness Policy</h2>
+        <ul>
+            <li><strong>VALID:</strong> Numeric data used in rankings and analytics.</li>
+            <li><strong>PS (Privacy Suppressed):</strong> Data withheld by the Dept. of Education (typically small
+                sample sizes).</li>
+            <li><strong>NA (Not Available):</strong> Null or blank entries in the raw dataset.</li>
+            <li><strong>Rule:</strong> Only <code>VALID</code> rows contribute to scores and averages.</li>
+        </ul>
+    </div>
+
+    <%- include('partials/footer') %>

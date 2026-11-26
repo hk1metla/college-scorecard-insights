@@ -1,0 +1,67 @@
+<%- include('partials/header') %>
+
+<div class="header-section">
+    <h1>RQ3: Outcomes by Ownership Control</h1>
+    <p class="subtitle">Benchmarking program performance across Public, Private Non-Profit, and Private For-Profit sectors.</p>
+</div>
+
+<div class="filters-card">
+    <form action="<%= basePath || '' %>/rq3" method="GET" class="filter-form">
+        <label for="cip">CIP Code:</label>
+        <input type="text" name="cip" id="cip" placeholder="e.g., 1107" value="<%= filters.cip %>" required>
+
+        <label for="cred">Credential Level:</label>
+        <select name="cred" id="cred">
+            <option value="3" <%= filters.cred == '3' ? 'selected' : '' %>>Bachelor's Degree (3)</option>
+            <option value="2" <%= filters.cred == '2' ? 'selected' : '' %>>Associate Degree (2)</option>
+            <option value="5" <%= filters.cred == '5' ? 'selected' : '' %>>Master's Degree (5)</option>
+        </select>
+
+        <button type="submit" class="btn-primary">Analyze by Control</button>
+    </form>
+</div>
+
+<% if (data.length > 0) { %>
+    <div class="info-section">
+        <h3>What This Means</h3>
+        <p><strong>Purpose:</strong> Compare outcomes across institutional control types (ownership categories) for the same program and credential level.</p>
+        <p><strong>Control Types:</strong> 1 = Public, 2 = Private Nonprofit, 3 = Private For-Profit institutions.</p>
+        <p><strong>Sample Sizes:</strong> Valid earnings/debt counts show how many programs contributed to each average. Higher counts indicate more reliable estimates.</p>
+        <p><strong>Interpretation:</strong> Differences in averages may reflect institutional missions, student populations, or program quality across sectors.</p>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <caption>Outcomes Comparison by Institutional Control Type</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Ownership Type</th>
+                    <th scope="col">Avg Earnings</th>
+                    <th scope="col">Avg Debt</th>
+                    <th scope="col">Valid Earnings (n)</th>
+                    <th scope="col">Valid Debt (n)</th>
+                    <th scope="col">Total Inst</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% const controlMap = {1: 'Public', 2: 'Private Non-Profit', 3: 'Private For-Profit'};
+                    data.forEach(item => { %>
+                    <tr>
+                        <td><strong><%= controlMap[item.control] || 'Other' %></strong></td>
+                        <td>$<%= item.avg_earnings ? parseFloat(item.avg_earnings).toLocaleString(undefined, {maximumFractionDigits: 0}) : 'N/A' %></td>
+                        <td>$<%= item.avg_debt ? parseFloat(item.avg_debt).toLocaleString(undefined, {maximumFractionDigits: 0}) : 'N/A' %></td>
+                        <td><%= item.valid_earn_count %></td>
+                        <td><%= item.valid_debt_count %></td>
+                        <td><%= item.inst_count %></td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+<% } else if (filters.cip) { const paddedCip = filters.cip.toString().padStart(4, '0'); %>
+    <div class="no-results shadow-sm">
+        <p>No valid data for CIP <%= paddedCip %> at Credential Level <%= filters.cred %>.</p>
+    </div>
+<% } %>
+
+<%- include('partials/footer') %>

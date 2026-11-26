@@ -1,0 +1,29 @@
+{
+  "name": "college-scorecard-insights",
+  "version": "1.0.0",
+  "description": "College Scorecard relational analytics dashboard with missing-data auditing",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "ingest": "node scripts/ingest.js",
+    "init-db": "node scripts/init-db.js",
+    "test": "node --test tests/http-smoke.test.js"
+  },
+  "keywords": [],
+  "author": "Shahzaib Naeem",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "compression": "^1.8.1",
+    "csv-parser": "^3.2.0",
+    "dotenv": "^17.2.3",
+    "ejs": "^3.1.10",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "morgan": "^1.10.1",
+    "mysql2": "^3.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

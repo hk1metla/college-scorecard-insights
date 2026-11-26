@@ -1,0 +1,210 @@
+<%- include('partials/header') %>
+
+<div class="page-header">
+    <h1>Data Insights & Visualizations</h1>
+    <p>Exploring institutional trends and distributions across the College Scorecard dataset.</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card" style="grid-column: span 2;">
+        <h3>Top 10 States by Median Earnings</h3>
+        <p style="margin-bottom: 1rem; color: var(--text-light);">Average institutional median earnings for the top-performing states.</p>
+        <div style="height: 300px;">
+            <canvas id="earningsChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="stat-card" style="grid-column: span 1;">
+        <h3>Completion Rate Distribution</h3>
+        <p style="margin-bottom: 1rem; color: var(--text-light);">Frequency distribution of 4-year completion rates across all institutions.</p>
+        <div style="height: 300px;">
+            <canvas id="compChart"></canvas>
+        </div>
+    </div>
+
+    <div class="stat-card" style="grid-column: span 2;">
+        <h3>Completion vs Earnings Relationship</h3>
+        <p style="margin-bottom: 1rem; color: var(--text-light);">Scatter plot showing correlation between 4-year completion rates and median earnings.</p>
+        <div style="height: 350px;">
+            <canvas id="scatterChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <h3>Institution Control Type Distribution</h3>
+        <p style="margin-bottom: 1rem; color: var(--text-light);">Breakdown of public vs private institutions.</p>
+        <div style="height: 300px;">
+            <canvas id="controlChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <h3>Programs by Credential Level</h3>
+        <p style="margin-bottom: 1rem; color: var(--text-light);">Total programs offered at each credential level.</p>
+        <div style="height: 300px;">
+            <canvas id="credentialChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="info-section">
+    <h2>Chart Interpretations</h2>
+    <p><strong>Top States by Earnings:</strong> Shows which states have institutions with the highest average median earnings. Geographic location and industry presence influence these outcomes.</p>
+    <p><strong>Completion Rate Distribution:</strong> Most institutions cluster between 30-60% completion rates. Higher rates indicate better student retention and success.</p>
+    <p><strong>Completion vs Earnings:</strong> Positive correlation suggests institutions with higher completion rates also tend to have graduates with higher earnings.</p>
+    <p><strong>Control Type Distribution:</strong> Shows the balance between public, private nonprofit, and private for-profit institutions in the dataset.</p>
+    <p><strong>Programs by Credential:</strong> Bachelor's and Master's programs dominate, reflecting the focus on traditional four-year and graduate education.</p>
+</div>
+
+<div class="info-section">
+    <h2>Concept Visualized: The Value Gap</h2>
+    <p>This project modularizes data into <strong>Dimensions</strong> (What/Where) and <strong>Facts</strong> (Performance). By joining these layers, we can visualize the significant variance in outcomes even within the same geographic regions.</p>
+    <div style="margin-top: 2rem; background: var(--bg-secondary); padding: 2rem; border-radius: 1rem; text-align: center;">
+        <p style="font-weight: 600; color: var(--primary);">Interactive Relationship Mapping</p>
+        <p class="text-light">Our backend joins <code>institutions</code> (metadata) with <code>metric_fact</code> (performance) in real-time to generate these insights.</p>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const basePath = '<%= basePath || "" %>';
+            const apiUrl = basePath ? `${basePath}/api/stats` : '/api/stats';
+            const response = await fetch(apiUrl);
+            const data = await response.json();
+
+            // Earnings Chart
+            const earningsCtx = document.getElementById('earningsChart').getContext('2d');
+            new Chart(earningsCtx, {
+                type: 'bar',
+                data: {
+                    labels: data.stateStats.map(s => s.state),
+                    datasets: [{
+                        label: 'Avg Median Earnings',
+                        data: data.stateStats.map(s => s.avg_earnings),
+                        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                        borderColor: 'rgb(59, 130, 246)',
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: value => '$' + value.toLocaleString() }
+                        }
+                    }
+                }
+            });
+
+            // Completion Chart
+            const compCtx = document.getElementById('compChart').getContext('2d');
+            new Chart(compCtx, {
+                type: 'line',
+                data: {
+                    labels: data.compStats.map(s => (s.bin * 100).toFixed(0) + '%'),
+                    datasets: [{
+                        label: 'Count of Institutions',
+                        data: data.compStats.map(s => s.count),
+                        fill: true,
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        borderColor: 'rgb(16, 185, 129)',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+            // Scatter Chart
+            new Chart(document.getElementById('scatterChart'), {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Institutions',
+                        data: data.scatterData.map(d => ({
+                            x: d.completion * 100,
+                            y: d.earnings
+                        })),
+                        backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'Completion Rate (%)' },
+                            beginAtZero: true
+                        },
+                        y: { 
+                            title: { display: true, text: 'Median Earnings ($)' },
+                            ticks: { callback: value => '$' + value.toLocaleString() }
+                        }
+                    }
+                }
+            });
+
+            // Control Type Pie Chart
+            const controlMap = {1: 'Public', 2: 'Private Nonprofit', 3: 'Private For-Profit'};
+            new Chart(document.getElementById('controlChart'), {
+                type: 'pie',
+                data: {
+                    labels: data.controlData.map(d => controlMap[d.control] || 'Other'),
+                    datasets: [{
+                        data: data.controlData.map(d => d.count),
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(245, 158, 11, 0.8)'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            // Credential Level Bar Chart
+            new Chart(document.getElementById('credentialChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.credData.map(d => d.creddesc),
+                    datasets: [{
+                        label: 'Number of Programs',
+                        data: data.credData.map(d => d.count),
+                        backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                        borderColor: 'rgb(16, 185, 129)',
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+        } catch (err) {
+            console.error('Error fetching visual data:', err);
+        }
+    });
+</script>
+
+<%- include('partials/footer') %>

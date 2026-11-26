@@ -1,0 +1,233 @@
+<%- include('partials/header') %>
+
+    <div class="header-section">
+        <h1>Query Runner</h1>
+        <p class="subtitle">Run curated analytical queries with custom parameters</p>
+    </div>
+
+    <div class="filters-card">
+        <form action="<%= basePath || '' %>/queries" method="GET" class="filter-form">
+            <label for="queryType">Select Query:</label>
+            <select name="type" id="queryType" required onchange="toggleFilters()">
+                <option value="">-- Choose a query --</option>
+                <option value="state-ranking-strict" <%=filters.queryType==='state-ranking-strict' ? 'selected' : '' %>
+                    >RQ1: State Rankings (Strict)</option>
+                <option value="earnings-only" <%=filters.queryType==='earnings-only' ? 'selected' : '' %>>Top
+                    Institutions by Earnings</option>
+                <option value="completion-only" <%=filters.queryType==='completion-only' ? 'selected' : '' %>>Top
+                    Institutions by Completion</option>
+                <option value="program-value" <%=filters.queryType==='program-value' ? 'selected' : '' %>>RQ2: Program
+                    Value by CIP</option>
+                <option value="missingness-overview" <%=filters.queryType==='missingness-overview' ? 'selected' : '' %>
+                    >Data Quality Overview</option>
+            </select>
+
+            <div id="stateFilter" style="display: none;">
+                <label for="state">State (optional):</label>
+                <input type="text" name="state" id="state" value="<%= filters.state %>" placeholder="e.g., CA"
+                    maxlength="2">
+            </div>
+
+            <div id="programFilters" style="display: none;">
+                <label for="cip">CIP Code:</label>
+                <input type="text" name="cip" id="cip" value="<%= filters.cip %>" placeholder="e.g., 1107">
+
+                <label for="cred">Credential Level:</label>
+                <select name="cred" id="cred">
+                    <option value="3" <%=filters.cred==='3' ? 'selected' : '' %>>Bachelor's (3)</option>
+                    <option value="5" <%=filters.cred==='5' ? 'selected' : '' %>>Master's (5)</option>
+                    <option value="2" <%=filters.cred==='2' ? 'selected' : '' %>>Associate (2)</option>
+                </select>
+            </div>
+
+            <label for="limit">Result Limit:</label>
+            <input type="number" name="limit" id="limit" value="<%= filters.limit %>" min="10" max="200"
+                placeholder="50">
+
+            <button type="submit" class="btn-primary">Run Query</button>
+        </form>
+    </div>
+
+    <% if (description) { %>
+        <div class="info-section">
+            <h3>Query: <%= description %>
+            </h3>
+            <p>
+                <%= explanation %>
+            </p>
+        </div>
+
+        <% if (chartData) { %>
+            <div class="stat-card">
+                <h3>Visual Result</h3>
+                <div style="height: 400px; padding: 1rem;">
+                    <canvas id="queryChart"></canvas>
+                </div>
+            </div>
+            <script id="chartDataScript" type="application/json"><%- JSON.stringify(chartData) %></script>
+            <script id="chartTypeScript" type="text/plain"><%= chartType %></script>
+            <% } %>
+
+                <% if (data && data.length> 0) { %>
+                    <div class="table-container">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <h3 style="margin: 0;">Results (<%= data.length %> rows)</h3>
+                            <a href="<%= basePath || '' %>/download-csv?type=<%= filters.queryType %>&state=<%= filters.state %>&cip=<%= filters.cip %>&cred=<%= filters.cred %>&limit=<%= filters.limit %>"
+                                class="btn-primary">Download CSV</a>
+                        </div>
+                        <table id="resultsTable">
+                            <caption>
+                                <%= description %> - Detailed Results
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <% if (data[0].name) { %>
+                                        <th scope="col">Institution</th>
+                                        <th scope="col">City</th>
+                                        <th scope="col">State</th>
+                                        <% } %>
+                                            <% if (data[0].completion !==undefined) { %>
+                                                <th scope="col">Completion Rate</th>
+                                                <% } %>
+                                                    <% if (data[0].earnings !==undefined) { %>
+                                                        <th scope="col">Median Earnings</th>
+                                                        <% } %>
+                                                            <% if (data[0].score !==undefined) { %>
+                                                                <th scope="col">Score</th>
+                                                                <% } %>
+                                                                    <% if (data[0].program) { %>
+                                                                        <th scope="col">Program</th>
+                                                                        <% } %>
+                                                                            <% if (data[0].median_earnings !==undefined)
+                                                                                { %>
+                                                                                <th scope="col">Earnings</th>
+                                                                                <th scope="col">Debt</th>
+                                                                                <th scope="col">Ratio</th>
+                                                                                <% } %>
+                                                                                    <% if (data[0].status) { %>
+                                                                                        <th scope="col">Status</th>
+                                                                                        <th scope="col">Count</th>
+                                                                                        <% } %>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% data.forEach(item=> { %>
+                                    <tr>
+                                        <% if (item.name) { %>
+                                            <td><strong>
+                                                    <%= item.name %>
+                                                </strong></td>
+                                            <td>
+                                                <%= item.city %>
+                                            </td>
+                                            <td>
+                                                <%= item.state %>
+                                            </td>
+                                            <% } %>
+                                                <% if (item.completion !==undefined) { %>
+                                                    <td>
+                                                        <%= (item.completion * 100).toFixed(1) %>%
+                                                    </td>
+                                                    <% } %>
+                                                        <% if (item.earnings !==undefined) { %>
+                                                            <td>$<%= item.earnings.toLocaleString() %>
+                                                            </td>
+                                                            <% } %>
+                                                                <% if (item.score !==undefined) { %>
+                                                                    <td>
+                                                                        <%= item.score.toFixed(4) %>
+                                                                    </td>
+                                                                    <% } %>
+                                                                        <% if (item.program) { %>
+                                                                            <td>
+                                                                                <%= item.institution %>
+                                                                            </td>
+                                                                            <td>
+                                                                                <%= item.program %>
+                                                                            </td>
+                                                                            <% } %>
+                                                                                <% if (item.median_earnings
+                                                                                    !==undefined) { %>
+                                                                                    <td>$<%= item.median_earnings.toLocaleString()
+                                                                                            %>
+                                                                                    </td>
+                                                                                    <td>$<%= item.median_debt.toLocaleString()
+                                                                                            %>
+                                                                                    </td>
+                                                                                    <td>
+                                                                                        <%= item.ratio.toFixed(2) %>
+                                                                                    </td>
+                                                                                    <% } %>
+                                                                                        <% if (item.status) { %>
+                                                                                            <td>
+                                                                                                <%= item.status %>
+                                                                                            </td>
+                                                                                            <td>
+                                                                                                <%= item.count.toLocaleString()
+                                                                                                    %>
+                                                                                            </td>
+                                                                                            <% } %>
+                                    </tr>
+                                    <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } %>
+                        <% } %>
+
+                            <script>
+                                function toggleFilters() {
+                                    var queryType = document.getElementById('queryType').value;
+                                    var stateFilter = document.getElementById('stateFilter');
+                                    var programFilters = document.getElementById('programFilters');
+
+                                    stateFilter.style.display = 'none';
+                                    programFilters.style.display = 'none';
+
+                                    if (queryType === 'state-ranking-strict' || queryType === 'earnings-only' || queryType === 'completion-only') {
+                                        stateFilter.style.display = 'block';
+                                    }
+
+                                    if (queryType === 'program-value') {
+                                        programFilters.style.display = 'block';
+                                    }
+                                }
+
+                                document.addEventListener('DOMContentLoaded', function () {
+                                    toggleFilters();
+
+                                    if (document.getElementById('resultsTable')) {
+                                        initializeTable('resultsTable');
+                                    }
+
+                                    // Chart initialization
+                                    var chartDataScript = document.getElementById('chartDataScript');
+                                    var chartTypeScript = document.getElementById('chartTypeScript');
+                                    var chartCanvas = document.getElementById('queryChart');
+
+                                    if (chartDataScript && chartCanvas) {
+                                        try {
+                                            var chartData = JSON.parse(chartDataScript.textContent);
+                                            var chartType = chartTypeScript ? chartTypeScript.textContent : 'bar';
+
+                                            if (chartData && chartData.labels) {
+                                                new Chart(chartCanvas, {
+                                                    type: chartType,
+                                                    data: chartData,
+                                                    options: {
+                                                        responsive: true,
+                                                        maintainAspectRatio: false,
+                                                        scales: chartType !== 'pie' ? { y: { beginAtZero: true } } : {},
+                                                        plugins: { legend: { display: chartType === 'pie' } }
+                                                    }
+                                                });
+                                            }
+                                        } catch (e) {
+                                            console.log('Chart initialization error:', e);
+                                        }
+                                    }
+                                });
+                            </script>
+
+                            <%- include('partials/footer') %>

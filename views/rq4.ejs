@@ -1,0 +1,93 @@
+<%- include('partials/header') %>
+
+    <div class="header-section">
+        <h1>RQ4: Advising Lens - Top Selections</h1>
+        <p class="subtitle">Recommended institution-program combinations filtered by state and program type.</p>
+    </div>
+
+    <div class="filters-card">
+        <form action="<%= basePath || '' %>/rq4" method="GET" class="filter-form">
+            <label for="state">State:</label>
+            <input type="text" name="state" id="state" placeholder="e.g., NY" value="<%= filters.state %>" required
+                maxlength="2">
+
+            <label for="cip">CIP Code:</label>
+            <input type="number" name="cip" id="cip" placeholder="e.g., 5202" value="<%= filters.cip %>" required>
+
+            <label for="cred">Credential:</label>
+            <select name="cred" id="cred">
+                <option value="3" <%=filters.cred=='3' ? 'selected' : '' %>>Bachelor's Degree (3)</option>
+                <option value="5" <%=filters.cred=='5' ? 'selected' : '' %>>Master's Degree (5)</option>
+                <option value="2" <%=filters.cred=='2' ? 'selected' : '' %>>Associate Degree (2)</option>
+            </select>
+
+            <button type="submit" class="btn-primary">Find Top Choices</button>
+        </form>
+        <% if (data.length> 0) { %>
+            <a href="<%= basePath || '' %>/download-csv?type=rq4&state=<%= filters.state %>&cip=<%= filters.cip %>&cred=<%= filters.cred %>"
+                class="btn-primary" style="margin-left: 1rem;">Download CSV</a>
+            <% } %>
+    </div>
+
+    <% if (data.length> 0) { %>
+        <div class="info-section">
+            <h3>What This Means</h3>
+            <p><strong>Purpose:</strong> Identify the best institution-program combinations within a specific state for
+                students considering a particular field of study.</p>
+            <p><strong>Ranking Logic:</strong> Programs are ranked primarily by highest median earnings, with lowest
+                median debt as a secondary criterion.</p>
+            <p><strong>Data Quality:</strong> Only programs with valid earnings and non-zero debt are included.
+                Privacy-suppressed values are excluded.</p>
+            <p><strong>Student Guidance:</strong> Higher-ranked programs offer better earnings potential with manageable
+                debt levels, but individual circumstances vary.</p>
+        </div>
+
+        <div class="ranking-summary">
+            <p>Displaying top 20 recommendations based on <strong>highest earnings</strong> and <strong>lowest
+                    debt</strong> trade-offs.</p>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <caption>Top Institution-Program Combinations by State</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Institution</th>
+                        <th scope="col">City</th>
+                        <th scope="col">Program</th>
+                        <th scope="col">Median Earnings</th>
+                        <th scope="col">Median Debt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% data.forEach((item, index)=> { %>
+                        <tr>
+                            <td><span class="rank-badge">
+                                    <%= index + 1 %>
+                                </span></td>
+                            <td><strong>
+                                    <%= item.institution %>
+                                </strong></td>
+                            <td>
+                                <%= item.city %>
+                            </td>
+                            <td>
+                                <%= item.program %>
+                            </td>
+                            <td class="val-good">$<%= item.median_earnings.toLocaleString() %>
+                            </td>
+                            <td class="val-warning">$<%= item.median_debt.toLocaleString() %>
+                            </td>
+                        </tr>
+                        <% }) %>
+                </tbody>
+            </table>
+        </div>
+        <% } else if (filters.state) { %>
+            <div class="no-results shadow-sm">
+                <p>No usable high-value combinations found for your criteria.</p>
+            </div>
+            <% } %>
+
+                <%- include('partials/footer') %>
